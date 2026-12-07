@@ -61,6 +61,7 @@ jobs:
           unzip -q "$RUNNER_TEMP/ios-project.zip" -d "$GITHUB_WORKSPACE/build/iOS"
           test -d "$GITHUB_WORKSPACE/build/iOS/Unity-iPhone.xcodeproj" || { echo "ZIP must contain Unity-iPhone.xcodeproj at its root" >&2; exit 1; }
           chmod +x "$GITHUB_WORKSPACE/build/iOS/process_symbols.sh" "$GITHUB_WORKSPACE/build/iOS/usymtool" "$GITHUB_WORKSPACE/build/iOS/lzma"
+          python3 "$GITHUB_WORKSPACE/.github/scripts/dedupe_ios_framework_embeds.py" "$GITHUB_WORKSPACE/build/iOS/Unity-iPhone.xcodeproj"
 
       - name: Build unsigned app and package IPA
         shell: bash
