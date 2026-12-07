@@ -72,6 +72,13 @@ jobs:
           if script.is_file():
               source = script.read_bytes()
               updated = source.replace(b'"-I", include / "vm"', b'"-iquote", include / "vm"')
+              # Match the namespace used by Unity's iOS baselib.a.
+              baselib_flag = b'"-DBASELIB_INLINE_NAMESPACE=il2cpp_baselib"'
+              if baselib_flag not in updated:
+                  anchor = b'"-DRUNTIME_IL2CPP=1",'
+                  if updated.count(anchor) != 1:
+                      raise SystemExit("Unexpected IL2CPP compiler flags")
+                  updated = updated.replace(anchor, anchor + b" " + baselib_flag + b",")
               # Keep the key bytes in the optimized Mach-O for runtime validation.
               updated = updated.replace(b'"static const uint8_t " + name', b'"static const volatile uint8_t " + name')
               if updated != source:
