@@ -68,6 +68,7 @@ jobs:
         env:
           IOS_BUNDLE_ID: ${{ inputs.bundle_id }}
           IOS_BUILD_NUMBER: ${{ inputs.build_number }}
+          STANDRAZVAL_IOS_METADATA_KEY: ${{ secrets.STANDRAZVAL_IOS_METADATA_KEY }}
         run: |
           set -euo pipefail
           PROJECT_PATH="$GITHUB_WORKSPACE/build/iOS/Unity-iPhone.xcodeproj"

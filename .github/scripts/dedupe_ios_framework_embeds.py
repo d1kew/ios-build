@@ -33,19 +33,13 @@ def main() -> int:
     project = Path(sys.argv[1]) / "project.pbxproj"
     text = project.read_text(encoding="utf-8")
 
-    phases = []
+    phases = {}
     for start, end, object_id, body in blocks(text):
         if ("isa = PBXCopyFilesBuildPhase;" in body
                 and 'name = "Embed Frameworks";' in body
                 and "MatchProtect.framework in Embed Frameworks" in body):
-            phases.append(object_id)
-
-    if len(phases) < 2:
-        print(f"MatchProtect embed phases: {len(phases)}; no duplicate found")
-        return 0
-
-    keep = phases[0]
-    remove = set(phases[1:])
+            if re.search(r"(?m)^[ \t]*dstSubfolderSpec = 10;$", body):
+                phases[object_id] = (end - len(body), body)
     native_target = re.search(
         r'(?ms)^[ \t]+[A-F0-9]{24} /\* Unity-iPhone \*/ = \{\r?\n[ \t]+isa = PBXNativeTarget;.*?^[ \t]+\};',
         text,
@@ -58,16 +52,20 @@ def main() -> int:
     if not phase_list:
         raise SystemExit("Unity-iPhone build phase list not found")
 
-    original = phase_list.group(1)
-    filtered = "\n".join(
-        line for line in original.split("\n")
-        if not any(re.search(rf"\b{phase_id}\b", line) for phase_id in remove)
+    entry = re.compile(
+        r"(?m)^[ \t]*[A-F0-9]{24} /\* MatchProtect\.framework in Embed Frameworks \*/,[ \t]*\n"
     )
-    if filtered == original:
-        raise SystemExit("Duplicate MatchProtect phases were found but none were attached to Unity-iPhone")
-    text = text.replace(target, target.replace(original, filtered), 1)
-    project.write_text(text, encoding="utf-8", newline="")
-    print(f"Removed duplicate MatchProtect embed phases: {', '.join(sorted(remove))}; kept {keep}")
+    attached = re.findall(r"(?m)^[ \t]*([A-F0-9]{24})\b", phase_list.group(1))
+    copies = []
+    for phase in attached:
+        if phase in phases:
+            start, body = phases[phase]
+            copies.extend((start + item.start(), start + item.end()) for item in entry.finditer(body))
+    for start, end in sorted(copies[1:], reverse=True):
+        text = text[:start] + text[end:]
+    if len(copies) > 1:
+        project.write_text(text, encoding="utf-8")
+    print(f"Removed {max(0, len(copies) - 1)} duplicate MatchProtect copy entries from Unity-iPhone")
     return 0
 
 
