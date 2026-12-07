@@ -70,9 +70,19 @@ jobs:
           script = Path(sys.argv[1])
           if script.is_file():
               source = script.read_bytes()
-              old = b'"-I", include / "vm"'
-              if old in source:
-                  script.write_bytes(source.replace(old, b'"-iquote", include / "vm"'))
+              updated = source.replace(b'"-I", include / "vm"', b'"-iquote", include / "vm"')
+              # Keep the key bytes in the optimized Mach-O for runtime validation.
+              updated = updated.replace(b'"static const uint8_t " + name', b'"static const volatile uint8_t " + name')
+              if updated != source:
+                  script.write_bytes(updated)
+
+              loader = script.with_name("MetadataLoader.cpp")
+              source = loader.read_bytes()
+              if b"ReadLittleEndian(const volatile uint8_t* input)" not in source:
+                  old = b"ReadLittleEndian(const uint8_t* input)"
+                  if source.count(old) != 1:
+                      raise SystemExit("Unexpected iOS metadata loader signature")
+                  loader.write_bytes(source.replace(old, b"ReadLittleEndian(const volatile uint8_t* input)"))
           PY
 
       - name: Build unsigned app and package IPA
