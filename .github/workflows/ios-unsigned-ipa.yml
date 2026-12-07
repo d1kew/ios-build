@@ -63,11 +63,12 @@ jobs:
           chmod +x "$GITHUB_WORKSPACE/build/iOS/process_symbols.sh" "$GITHUB_WORKSPACE/build/iOS/usymtool" "$GITHUB_WORKSPACE/build/iOS/lzma"
           python3 "$GITHUB_WORKSPACE/.github/scripts/dedupe_ios_framework_embeds.py" "$GITHUB_WORKSPACE/build/iOS/Unity-iPhone.xcodeproj"
           # Unity's vm/String.h can shadow the SDK's <string.h> on macOS.
-          python3 - "$GITHUB_WORKSPACE/build/iOS/StandRazvalMetadata/Prepare-IOSMetadataRuntime.py" <<'PY'
+          python3 - "$GITHUB_WORKSPACE/build/iOS" <<'PY'
           import sys
           from pathlib import Path
 
-          script = Path(sys.argv[1])
+          root = Path(sys.argv[1])
+          script = root / "StandRazvalMetadata/Prepare-IOSMetadataRuntime.py"
           if script.is_file():
               source = script.read_bytes()
               updated = source.replace(b'"-I", include / "vm"', b'"-iquote", include / "vm"')
@@ -83,6 +84,12 @@ jobs:
                   if source.count(old) != 1:
                       raise SystemExit("Unexpected iOS metadata loader signature")
                   loader.write_bytes(source.replace(old, b"ReadLittleEndian(const volatile uint8_t* input)"))
+
+          bridge = root / "Libraries/Plugins/iOS/StandRazvalMatchProtect.mm"
+          if bridge.is_file():
+              source = bridge.read_bytes()
+              if b"std::string" in source and b"#include <string>" not in source:
+                  bridge.write_bytes(b"#include <string>\n" + source)
           PY
 
       - name: Build unsigned app and package IPA
